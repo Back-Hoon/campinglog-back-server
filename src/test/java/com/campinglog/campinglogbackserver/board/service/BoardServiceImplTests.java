@@ -170,13 +170,13 @@ public class BoardServiceImplTests {
 
     @Test
     void deleteBoard_success() {
-        boardService.deleteBoard(boardBId);
+        boardService.deleteBoard(boardBId, m2.getEmail());
         assertThat(boardRepository.findByBoardId(boardBId)).isEmpty();
     }
 
     @Test
     void deleteBoard_notFound_throws() {
-        assertThatThrownBy(() -> boardService.deleteBoard("NOPE"))
+        assertThatThrownBy(() -> boardService.deleteBoard("NOPE", m2.getEmail()))
             .isInstanceOf(BoardNotFoundError.class);
     }
 
@@ -220,7 +220,7 @@ public class BoardServiceImplTests {
 
         // update
         boardService.updateComment(boardAId, savedCommentId,
-            RequestSetComment.builder().content("수정").build());
+            RequestSetComment.builder().content("수정").build(), m2.getEmail());
         ResponseGetCommentsWrapper wrapper = boardService.getComments(boardAId, 1, 10);
 
         List<ResponseGetComments> list = wrapper.getContent();
@@ -232,7 +232,7 @@ public class BoardServiceImplTests {
         });
 
         // delete
-        boardService.deleteComment(boardAId, savedCommentId);
+        boardService.deleteComment(boardAId, savedCommentId, m2.getEmail());
         Board afterDel = boardRepository.findByBoardId(boardAId).orElseThrow();
         assertThat(afterDel.getCommentCount()).isZero();
     }
@@ -254,7 +254,7 @@ public class BoardServiceImplTests {
     @Test
     void updateComment_notFound_throws() {
         assertThatThrownBy(() -> boardService.updateComment(boardAId, "NOPE",
-            RequestSetComment.builder().content("x").build()))
+            RequestSetComment.builder().content("x").build(), m2.getEmail()))
             .isInstanceOf(CommentNotFoundError.class);
     }
 
@@ -286,13 +286,13 @@ public class BoardServiceImplTests {
             RequestAddComment.builder().content("x").email(m1.getEmail()).build());
 
         assertThatThrownBy(() -> boardService.updateComment(boardBId, saved.getCommentId(),
-            RequestSetComment.builder().content("y").build()))
+            RequestSetComment.builder().content("y").build(), m1.getEmail()))
             .isInstanceOf(NotYourBoardError.class);
     }
 
     @Test
     void deleteComment_notFound_throws() {
-        assertThatThrownBy(() -> boardService.deleteComment(boardAId, "NOPE"))
+        assertThatThrownBy(() -> boardService.deleteComment(boardAId, "NOPE", m2.getEmail()))
             .isInstanceOf(CommentNotFoundError.class);
     }
 

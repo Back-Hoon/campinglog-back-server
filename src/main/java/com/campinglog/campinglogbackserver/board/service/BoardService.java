@@ -22,7 +22,7 @@ public interface BoardService {
 
     void setBoard(RequestSetBoard requestSetBoard);
 
-    void deleteBoard(String boardId);
+    void deleteBoard(String boardId, String requesterEmail);
 
     List<ResponseGetBoardRank> getBoardRank(int limit);
 
@@ -43,8 +43,8 @@ public interface BoardService {
 
     ResponseToggleLike deleteLike(String boardId, String email);
 
-    void updateComment(String boardId, String commentId, RequestSetComment requestSetComment);
+    void updateComment(String boardId, String commentId, RequestSetComment requestSetComment, String requesterEmail);
 
-    void deleteComment(String boardId, String commentId);
+    void deleteComment(String boardId, String commentId, String requesterEmail);
 
 }
