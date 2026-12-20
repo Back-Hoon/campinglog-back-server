@@ -1,3 +1,36 @@
+> **개인 회고·리팩터링 저장소 안내**
+> 본 저장소는 팀 프로젝트 종료 시점의 원본([TheCampingLog/campinglog-back-server](https://github.com/TheCampingLog/campinglog-back-server), 기준 커밋 `b79e1a2`)을 보존한 상태에서, 본인이 담당했던 `board` 모듈의 결함을 정적 진단 → 최소 수정 → Before/After 실측으로 개선한 개인 Fork입니다. 아래 기존 팀 README 원문은 그대로 유지했습니다.
+
+---
+
+## 팀 종료 후 개인 회고·리팩터링 기록 (`board` 모듈)
+
+| PR | 과제 | 핵심 문제 (Before) | 개선 및 실측 결과 (After, H2 MariaDB 모드) |
+|---|---|---|---|
+| **[PR #1](https://github.com/Back-Hoon/campinglog-back-server/pull/1)** | **D01 · 작성자 소유권 검증** (`de1ee96` / 머지 `79ec5f4`) | 글 삭제·댓글 수정/삭제에 요청자 대조 누락 → 타인·누락 요청 30/50건이 `204`/`200`으로 통과해 DB 1~3행 삭제·변조 | `@AuthenticationPrincipal` 기반 서비스 소유권 검증 적용 (`board` 5파일). **D01 53/53 통과**, 타인·누락 전부 **403 + DB 변경 0행**, 글 삭제 SQL **8건** (`SELECT 3 + DELETE 5`) |
+| **[PR #2](https://github.com/Back-Hoon/campinglog-back-server/pull/2)** | **D03 · 좋아요 동시성·비관적 락** (`c1bf5a5` / 머지 `e2b7814`) | 동일 회원 동시 요청 시 HTTP 500 12건, 서로 다른 회원 20명 동시 추가 시 `likeCount` **2·2·3/20** (갱신 손실) | `BoardRepository` `@Lock(PESSIMISTIC_WRITE)` 전용 조회로 추가·취소 직렬화 (`board` 3파일). 180 동시 요청 **HTTP 500 12→0건**, 20명 동시 추가 **20·20·20 (오차 0)**, 10취소+10추가 교차 **10·10·10 (오차 0)**, **D03 15/15 통과** |
+
+- **회귀 검증**: 지정 Board 스위트 기준 **107/110 통과** (원본 `b79e1a2`부터 존재하던 선행 결함 3건 — 검색 테스트 조건 불일치 1건, `Comment.getCreatedAt()==null` NPE 2건 — 외 신규 회귀 **0건**).
+- **검증 한계**: 본 실측은 로컬 JDK 21 · H2(`MODE=MariaDB`) · MockMvc 환경 기준이며, 실운영 MariaDB 격리 수준/InnoDB 교착 가능성·실제 JWT 필터·다른 쓰기 경로와의 `likeCount` 간섭은 별도 검증 과제로 분리했습니다.
+
+### 로컬 재현 명령 (D01 + D03, 68/68 통과)
+```sh
+BASE_URL=http://localhost:9999 \
+CAMP_KEY=dummy \
+H2_DB_USERNAME=sa H2_DB_PASSWORD="" \
+JWT_EXPIRATION=3600000 JWT_ISSUER=test \
+JWT_SECRET_KEY=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= \
+REFRESH_SECRET_KEY=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY= \
+REFRESH_EXPRIATION=86400000 \
+K_CLIENT_ID=dummy K_CLIENT_SECRET=dummy \
+SPRING_DATASOURCE_URL="jdbc:h2:mem:testdb;MODE=MariaDB;DB_CLOSE_DELAY=-1" \
+SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.h2.Driver \
+SPRING_DATASOURCE_USERNAME=sa SPRING_DATASOURCE_PASSWORD="" \
+SPRING_JPA_HIBERNATE_DDL_AUTO=create-drop \
+  ./mvnw test -Dtest="BoardAuthorizationD01Tests,BoardLikeConcurrencyD03Tests"
+```
+
+---
 # CampingLog
 캠핑 정보와 캠핑장 리뷰
 <br>
