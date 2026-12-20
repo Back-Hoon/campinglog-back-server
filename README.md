@@ -7,7 +7,7 @@
 
 | PR | 과제 | 핵심 문제 (Before) | 개선 및 실측 결과 (After, H2 MariaDB 모드) |
 |---|---|---|---|
-| **[PR #1](https://github.com/Back-Hoon/campinglog-back-server/pull/1)** | **D01 · 작성자 소유권 검증** (`de1ee96` / 머지 `79ec5f4`) | 글 삭제·댓글 수정/삭제에 요청자 대조 누락 → 타인·누락 요청 30/50건이 `204`/`200`으로 통과해 DB 1~3행 삭제·변조 | `@AuthenticationPrincipal` 기반 서비스 소유권 검증 적용 (`board` 5파일). **D01 53/53 통과**, 타인·누락 전부 **403 + DB 변경 0행**, 글 삭제 SQL **8건** (`SELECT 3 + DELETE 5`) |
+| **[PR #1](https://github.com/Back-Hoon/campinglog-back-server/pull/1)** | **D01 · 작성자 소유권 검증** (`de1ee96` / 머지 `79ec5f4`) | 글 삭제·댓글 수정/삭제에 요청자 대조 누락 → 타인·누락 요청 27/50건이 `204`/`200`으로 통과해 DB 1~3행 삭제·변조 | `@AuthenticationPrincipal` 기반 서비스 소유권 검증 적용 (`board` 5파일). **D01 53/53 통과**, 타인·누락 전부 **403 + DB 변경 0행**, 글 삭제 SQL **8건** (`SELECT 3 + DELETE 5`) |
 | **[PR #2](https://github.com/Back-Hoon/campinglog-back-server/pull/2)** | **D03 · 좋아요 동시성·비관적 락** (`c1bf5a5` / 머지 `e2b7814`) | 동일 회원 동시 요청 시 HTTP 500 12건, 서로 다른 회원 20명 동시 추가 시 `likeCount` **2·2·3/20** (갱신 손실) | `BoardRepository` `@Lock(PESSIMISTIC_WRITE)` 전용 조회로 추가·취소 직렬화 (`board` 3파일). 180 동시 요청 **HTTP 500 12→0건**, 20명 동시 추가 **20·20·20 (오차 0)**, 10취소+10추가 교차 **10·10·10 (오차 0)**, **D03 15/15 통과** |
 
 - **회귀 검증**: 지정 Board 스위트 기준 **107/110 통과** (원본 `b79e1a2`부터 존재하던 선행 결함 3건 — 검색 테스트 조건 불일치 1건, `Comment.getCreatedAt()==null` NPE 2건 — 외 신규 회귀 **0건**).
