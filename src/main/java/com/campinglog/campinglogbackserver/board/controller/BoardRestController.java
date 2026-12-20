@@ -69,8 +69,9 @@ public class BoardRestController {
     }
 
     @DeleteMapping("/{boardId}")
-    public ResponseEntity<Map<String, String>> deleteBoard(@PathVariable String boardId) {
-        boardService.deleteBoard(boardId);
+    public ResponseEntity<Map<String, String>> deleteBoard(
+        @AuthenticationPrincipal String email, @PathVariable String boardId) {
+        boardService.deleteBoard(boardId, email);
         return ResponseEntity.noContent().build();
     }
 
@@ -135,11 +136,12 @@ public class BoardRestController {
     }
 
     @PutMapping("/{boardId}/comments/{commentId}")
-    public ResponseEntity<Map<String, String>> updateComment(@PathVariable String boardId,
+    public ResponseEntity<Map<String, String>> updateComment(
+        @AuthenticationPrincipal String email, @PathVariable String boardId,
         @PathVariable String commentId, @Valid @RequestBody RequestSetComment requestSetComment) {
         requestSetComment.setBoardId(boardId);
         requestSetComment.setCommentId(commentId);
-        boardService.updateComment(boardId, commentId, requestSetComment);
+        boardService.updateComment(boardId, commentId, requestSetComment, email);
 
         Map<String, String> response = new HashMap<>();
         response.put("message", "댓글이 수정되었습니다.");
@@ -148,9 +150,10 @@ public class BoardRestController {
     }
 
     @DeleteMapping("/{boardId}/comments/{commentId}")
-    public ResponseEntity<Map<String, String>> deleteComment(@PathVariable String boardId,
+    public ResponseEntity<Map<String, String>> deleteComment(
+        @AuthenticationPrincipal String email, @PathVariable String boardId,
         @PathVariable String commentId) {
-        boardService.deleteComment(boardId, commentId);
+        boardService.deleteComment(boardId, commentId, email);
         Map<String, String> response = new HashMap<>();
         response.put("message", "댓글이 삭제되었습니다.");
         response.put("status", "success");

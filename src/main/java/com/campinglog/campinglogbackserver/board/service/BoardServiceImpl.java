@@ -110,9 +110,19 @@ public class BoardServiceImpl implements BoardService {
         boardRepository.save(board);
     }
 
+    private void requireRequester(String requesterEmail) {
+        if (requesterEmail == null || requesterEmail.isBlank()) {
+            throw new NotYourBoardError("작성자 확인이 필요합니다.");
+        }
+    }
+
     @Override
-    public void deleteBoard(String boardId) {
+    public void deleteBoard(String boardId, String requesterEmail) {
+        requireRequester(requesterEmail);
         Board board = getBoardOrThrow(boardId);
+        if (!requesterEmail.equals(board.getMember().getEmail())) {
+            throw new NotYourBoardError("본인의 게시글만 삭제할 수 있습니다.");
+        }
         boardRepository.delete(board);
     }
 
@@ -240,9 +250,8 @@ public class BoardServiceImpl implements BoardService {
             .build();
     }
 
-    @Override
-    public void updateComment(String boardId, String commentId,
-        RequestSetComment requestSetComment) {
+    private Comment ownedComment(String boardId, String commentId, String requesterEmail) {
+        requireRequester(requesterEmail);
         Long boardIdPk = getBoardPkOrThrow(boardId);
 
         Comment comment = commentRepository.findByCommentId(commentId)
@@ -253,22 +262,23 @@ public class BoardServiceImpl implements BoardService {
             throw new NotYourBoardError("해당 게시글의 댓글이 아닙니다.");
         }
 
+        if (!requesterEmail.equals(comment.getMember().getEmail())) {
+            throw new NotYourBoardError("본인의 댓글만 변경할 수 있습니다.");
+        }
+        return comment;
+    }
+
+    @Override
+    public void updateComment(String boardId, String commentId,
+        RequestSetComment requestSetComment, String requesterEmail) {
+        Comment comment = ownedComment(boardId, commentId, requesterEmail);
         comment.setContent(requestSetComment.getContent());
         commentRepository.save(comment);
     }
 
     @Override
-    public void deleteComment(String boardId, String commentId) {
-        Long boardIdPk = getBoardPkOrThrow(boardId);
-
-        Comment comment = commentRepository.findByCommentId(commentId)
-            .orElseThrow(() -> new CommentNotFoundError(
-                "댓글을 찾을 수 없습니다. commentId=" + commentId));
-
-        if (!comment.getBoard().getId().equals(boardIdPk)) {
-            throw new NotYourBoardError("해당 게시글의 댓글이 아닙니다.");
-        }
-
+    public void deleteComment(String boardId, String commentId, String requesterEmail) {
+        Comment comment = ownedComment(boardId, commentId, requesterEmail);
         commentRepository.delete(comment);
 
         Board board = comment.getBoard();
