@@ -36,7 +36,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
 import org.modelmapper.ModelMapper;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -63,6 +65,12 @@ public class BoardServiceImpl implements BoardService {
 
     private Long getBoardPkOrThrow(String boardId) {
         return getBoardOrThrow(boardId).getId();
+    }
+
+    private Board lockBoardForLike(String boardId) {
+        return boardRepository.findByBoardIdForUpdate(boardId)
+            .orElseThrow(() -> new BoardNotFoundError(
+                "해당 boardId로 게시글을 찾을 수 없습니다. boardId=" + boardId));
     }
 
     private Member getMemberOrThrow(String email) {
@@ -291,8 +299,7 @@ public class BoardServiceImpl implements BoardService {
 
     @Override
     public ResponseToggleLike addLike(String boardId, RequestAddLike requestAddLike) {
-
-        Board board = getBoardOrThrow(boardId);
+        Board board = lockBoardForLike(boardId);
         Member member = getMemberOrThrow(requestAddLike.getEmail());
 
         if (likeRepository.existsByBoard_IdAndMember_Email(board.getId(),
@@ -301,7 +308,14 @@ public class BoardServiceImpl implements BoardService {
         }
 
         BoardLike boardLike = BoardLike.builder().board(board).member(member).build();
-        likeRepository.save(boardLike);
+        try {
+            likeRepository.saveAndFlush(boardLike);
+        } catch (DataIntegrityViolationException e) {
+            if (isDuplicateLike(e)) {
+                throw new AlreadyLikedError("이미 좋아요 누른 게시글");
+            }
+            throw e;
+        }
 
         board.setLikeCount(board.getLikeCount() + 1);
 
@@ -309,6 +323,18 @@ public class BoardServiceImpl implements BoardService {
             .isLiked(true)
             .likeCount(board.getLikeCount())
             .build();
+    }
+
+    private boolean isDuplicateLike(DataIntegrityViolationException error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                String name = violation.getConstraintName();
+                // H2는 제약 이름에 스키마와 자동 생성 인덱스 접미사를 붙일 수 있다.
+                return name != null && name.matches(
+                    "(?i)(?:\\w+\\.)*uk_board_member_like(?:_index_[0-9a-f]+)?(?: on .*)?");
+            }
+        }
+        return false;
     }
 
     @Override
@@ -352,13 +378,14 @@ public class BoardServiceImpl implements BoardService {
 
     @Override
     public ResponseToggleLike deleteLike(String boardId, String email) {
+        Board board = lockBoardForLike(boardId);
         BoardLike boardLike = likeRepository.findByBoard_IdAndMember_Email(
-                getBoardPkOrThrow(boardId), email)
+                board.getId(), email)
             .orElseThrow(() -> new NotLikedError("좋아요하지 않은 게시글입니다."));
 
         likeRepository.delete(boardLike);
+        likeRepository.flush();
 
-        Board board = boardLike.getBoard();
         if (board.getLikeCount() > 0) {
             board.setLikeCount(board.getLikeCount() - 1);
         }
